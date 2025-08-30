@@ -1,7 +1,10 @@
-import Link from 'next/link'
+'use client'
 
-// Mock data for specializations based on job role
-const getSpecializationsForJobRole = (jobRoleId: string) => {
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+
+// Mock data fallback
+const getMockSpecializationsForJobRole = (jobRoleId: string) => {
   const specializationsData: Record<string, any[]> = {
     'web-dev': [
       {
@@ -39,7 +42,7 @@ const getSpecializationsForJobRole = (jobRoleId: string) => {
         difficulty: 'Beginner'
       },
       {
-        _id: 'data-science',
+        _id: 'data-analysis',
         name: 'Data Analysis',
         description: 'Extract insights and patterns from data using statistical methods',
         technologies: ['Python', 'Pandas', 'SQL', 'NumPy'],
@@ -122,12 +125,21 @@ const getJobRoleName = (jobRoleId: string) => {
   return names[jobRoleId] || 'Unknown Role'
 }
 
+interface Specialization {
+  _id: string
+  name: string
+  description: string
+  technologies: any[]
+  estimatedHours: number
+  difficulty: string
+}
+
 interface SpecializationCardProps {
   specialization: {
     _id: string
     name: string
     description: string
-    technologies: string[]
+    technologies: any[]
     estimatedHours: number
     difficulty: string
   }
@@ -164,14 +176,19 @@ function SpecializationCard({ specialization, jobRoleId }: SpecializationCardPro
       <div className="mb-4">
         <h4 className="text-sm font-semibold text-gray-700 mb-2">Technologies you'll learn:</h4>
         <div className="flex flex-wrap gap-2">
-          {specialization.technologies.map((tech) => (
+          {specialization.technologies.slice(0, 4).map((tech) => (
             <span
-              key={tech}
+              key={tech._id || tech.name || tech}
               className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm font-medium"
             >
-              {tech}
+              {tech.name || tech}
             </span>
           ))}
+          {specialization.technologies.length > 4 && (
+            <span className="px-3 py-1 bg-gray-50 text-gray-600 rounded-full text-sm font-medium">
+              +{specialization.technologies.length - 4} more
+            </span>
+          )}
         </div>
       </div>
 
@@ -194,8 +211,43 @@ interface SpecializationsPageProps {
 }
 
 export default function SpecializationsPage({ params }: SpecializationsPageProps) {
-  const specializations = getSpecializationsForJobRole(params.id)
+  const [specializations, setSpecializations] = useState<Specialization[]>([])
+  const [loading, setLoading] = useState(true)
   const jobRoleName = getJobRoleName(params.id)
+
+  useEffect(() => {
+    const fetchSpecializations = async () => {
+      try {
+        const response = await fetch(`/api/job-roles/${params.id}/specializations`)
+        if (response.ok) {
+          const data = await response.json()
+          setSpecializations(data)
+        } else {
+          // Fallback to mock data if API fails
+          console.log('API not available, using mock data')
+          setSpecializations(getMockSpecializationsForJobRole(params.id))
+        }
+      } catch (error) {
+        console.log('Failed to fetch from API, using mock data:', error)
+        setSpecializations(getMockSpecializationsForJobRole(params.id))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchSpecializations()
+  }, [params.id])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading specializations...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
@@ -237,12 +237,12 @@ interface TechnologyCardProps {
   technology: {
     _id: string
     name: string
-    description: string
+    description?: string
     category: string
     difficulty: number
-    estimatedHours: number
-    icon: string
-    prerequisites: string[]
+    estimatedHours?: number
+    icon?: string
+    prerequisites?: string[]
   }
   isSelected: boolean
   onToggle: () => void
@@ -261,6 +261,49 @@ function TechnologyCard({ technology, isSelected, onToggle }: TechnologyCardProp
     return 'Advanced'
   }
 
+  const getTechnologyIcon = (techName: string) => {
+    const iconMap: Record<string, string> = {
+      'React': '⚛️',
+      'TypeScript': '🔷',
+      'Tailwind CSS': '🎨',
+      'Next.js': '▲',
+      'Node.js': '🟢',
+      'Express': '🚂',
+      'MongoDB': '🍃',
+      'REST APIs': '🔗',
+      'Power BI': '📊',
+      'Excel': '📊',
+      'Python': '🐍',
+      'Pandas': '🐼',
+      'SQL': '🗄️',
+      'NumPy': '🔢',
+      'AWS': '☁️',
+      'Docker': '🐳',
+      'Git/GitHub': '📚',
+      'Kubernetes': '⎈',
+      'Terraform': '🏗️',
+      'Swift': '📱',
+      'SwiftUI': '📱',
+      'Xcode': '📱',
+      'Core Data': '💾',
+      'Kotlin': '📱',
+      'Android Studio': '🤖',
+      'Jetpack Compose': '🤖',
+      'Room': '💾',
+      'React Native': '📱',
+      'Expo': '📱',
+      'EC2': '☁️',
+      'S3': '☁️',
+      'Lambda': '⚡',
+      'CloudFormation': '☁️',
+      'Azure VMs': '☁️',
+      'Azure Functions': '⚡',
+      'ARM Templates': '☁️',
+      'Jenkins': '🔧'
+    }
+    return iconMap[techName] || '⚙️'
+  }
+
   return (
     <div
       className={`relative p-6 rounded-xl border-2 transition-all duration-300 cursor-pointer ${
@@ -272,7 +315,7 @@ function TechnologyCard({ technology, isSelected, onToggle }: TechnologyCardProp
     >
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center space-x-3">
-          <div className="text-3xl">{technology.icon}</div>
+          <div className="text-3xl">{technology.icon || getTechnologyIcon(technology.name)}</div>
           <div>
             <h3 className="text-xl font-bold text-gray-900">{technology.name}</h3>
             <span className={`px-2 py-1 rounded-full text-xs font-medium ${getDifficultyColor(technology.difficulty)}`}>
@@ -287,14 +330,14 @@ function TechnologyCard({ technology, isSelected, onToggle }: TechnologyCardProp
         </div>
       </div>
 
-      <p className="text-gray-600 mb-4">{technology.description}</p>
+      <p className="text-gray-600 mb-4">{technology.description || 'Learn this essential technology for your career growth.'}</p>
 
       <div className="flex items-center justify-between text-sm">
         <div className="flex items-center space-x-4">
-          <span className="text-gray-500">⏱️ {technology.estimatedHours}h</span>
-          <span className="text-gray-500">📚 {technology.category}</span>
+          <span className="text-gray-500">⏱️ {technology.estimatedHours || 20}h</span>
+          <span className="text-gray-500">📚 {technology.category || 'Technology'}</span>
         </div>
-        {technology.prerequisites.length > 0 && (
+        {(technology.prerequisites && technology.prerequisites.length > 0) && (
           <div className="text-xs text-gray-500">
             Prerequisites: {technology.prerequisites.join(', ')}
           </div>
@@ -315,9 +358,43 @@ export default function TechnologiesPage({ params }: TechnologiesPageProps) {
   const jobRoleId = searchParams.get('jobRole') || ''
 
   const [selectedTechnologies, setSelectedTechnologies] = useState<string[]>([])
-  const [technologies] = useState(() => getTechnologiesForSpecialization(params.id))
-
+  const [technologies, setTechnologies] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const specializationName = getSpecializationName(params.id)
+
+  useEffect(() => {
+    const fetchTechnologies = async () => {
+      try {
+        const response = await fetch(`/api/specializations/${params.id}/technologies`)
+        if (response.ok) {
+          const data = await response.json()
+          setTechnologies(data)
+        } else {
+          // Fallback to mock data if API fails
+          console.log('API not available, using mock data')
+          setTechnologies(getTechnologiesForSpecialization(params.id))
+        }
+      } catch (error) {
+        console.log('Failed to fetch from API, using mock data:', error)
+        setTechnologies(getTechnologiesForSpecialization(params.id))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchTechnologies()
+  }, [params.id])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading technologies...</p>
+        </div>
+      </div>
+    )
+  }
 
   const toggleTechnology = (techId: string) => {
     setSelectedTechnologies(prev =>
@@ -327,10 +404,33 @@ export default function TechnologiesPage({ params }: TechnologiesPageProps) {
     )
   }
 
-  const handleGeneratePath = () => {
-    // For now, just redirect to a success page
-    // In a real app, this would create a learning path in the database
-    window.location.href = `/learning-path?technologies=${selectedTechnologies.join(',')}&specialization=${params.id}&jobRole=${jobRoleId}`
+  const handleGeneratePath = async () => {
+    try {
+      const response = await fetch('/api/learning-paths', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          technologies: selectedTechnologies,
+          specializationId: params.id,
+          jobRoleId: jobRoleId,
+          userId: 'guest' // For demo purposes
+        })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        window.location.href = `/learning-path?pathId=${data.learningPathId}&technologies=${selectedTechnologies.join(',')}&specialization=${params.id}&jobRole=${jobRoleId}`
+      } else {
+        // Fallback to direct navigation if API fails
+        window.location.href = `/learning-path?technologies=${selectedTechnologies.join(',')}&specialization=${params.id}&jobRole=${jobRoleId}`
+      }
+    } catch (error) {
+      console.log('Failed to generate learning path, using fallback:', error)
+      // Fallback to direct navigation
+      window.location.href = `/learning-path?technologies=${selectedTechnologies.join(',')}&specialization=${params.id}&jobRole=${jobRoleId}`
+    }
   }
 
   return (

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
@@ -233,11 +233,50 @@ export default function LearningPathPage() {
   const technologies = searchParams.get('technologies')?.split(',') || []
   const specializationId = searchParams.get('specialization') || ''
   const jobRoleId = searchParams.get('jobRole') || ''
+  const pathId = searchParams.get('pathId') || ''
 
   const [currentModule, setCurrentModule] = useState(0)
   const [completedModules] = useState<number[]>([])
+  const [learningPath, setLearningPath] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
 
-  const learningPath = generateLearningPath(technologies, specializationId, jobRoleId)
+  useEffect(() => {
+    const fetchLearningPath = async () => {
+      if (pathId) {
+        try {
+          // Try to fetch the learning path from API
+          const response = await fetch(`/api/learning-paths/${pathId}`)
+          if (response.ok) {
+            const data = await response.json()
+            setLearningPath(data)
+          } else {
+            // Fallback to mock data
+            setLearningPath(generateLearningPath(technologies, specializationId, jobRoleId))
+          }
+        } catch (error) {
+          console.log('Failed to fetch learning path, using mock data:', error)
+          setLearningPath(generateLearningPath(technologies, specializationId, jobRoleId))
+        }
+      } else {
+        // No path ID, generate mock path
+        setLearningPath(generateLearningPath(technologies, specializationId, jobRoleId))
+      }
+      setLoading(false)
+    }
+
+    fetchLearningPath()
+  }, [pathId, technologies, specializationId, jobRoleId])
+
+  if (loading || !learningPath) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Generating your learning path...</p>
+        </div>
+      </div>
+    )
+  }
 
   const handleStartModule = (moduleIndex: number) => {
     setCurrentModule(moduleIndex)
@@ -314,29 +353,40 @@ export default function LearningPathPage() {
         <div className="bg-white rounded-xl p-6 shadow-lg mb-8">
           <h3 className="text-xl font-bold text-gray-900 mb-4">Selected Technologies</h3>
           <div className="flex flex-wrap gap-3">
-            {technologies.map((techId) => (
-              <span
-                key={techId}
-                className="px-4 py-2 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"
-              >
-                {techId.charAt(0).toUpperCase() + techId.slice(1).replace('-', ' ')}
-              </span>
-            ))}
+            {learningPath.technologies && learningPath.technologies.length > 0 ? (
+              learningPath.technologies.map((tech: any) => (
+                <span
+                  key={tech._id || tech.name}
+                  className="px-4 py-2 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"
+                >
+                  {tech.name || (typeof tech === 'string' ? tech.charAt(0).toUpperCase() + tech.slice(1).replace('-', ' ') : 'Unknown Tech')}
+                </span>
+              ))
+            ) : (
+              technologies.map((techId) => (
+                <span
+                  key={techId}
+                  className="px-4 py-2 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"
+                >
+                  {techId.charAt(0).toUpperCase() + techId.slice(1).replace('-', ' ')}
+                </span>
+              ))
+            )}
           </div>
         </div>
 
         {/* Modules List */}
         <div className="space-y-6">
           <h2 className="text-3xl font-bold text-gray-900 mb-8">Your Learning Modules</h2>
-          {learningPath.modules.map((module, index) => (
-            <ModuleCard
-              key={index}
-              module={module}
-              isCompleted={completedModules.includes(index)}
-              isCurrent={index === currentModule && !completedModules.includes(index)}
-              onStart={() => handleStartModule(index)}
-            />
-          ))}
+           {learningPath.modules.map((module: any, index: number) => (
+             <ModuleCard
+               key={index}
+               module={module}
+               isCompleted={completedModules.includes(index)}
+               isCurrent={index === currentModule && !completedModules.includes(index)}
+               onStart={() => handleStartModule(index)}
+             />
+           ))}
         </div>
 
         {/* Call to Action */}

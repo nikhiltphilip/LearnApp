@@ -1,6 +1,9 @@
-import Link from 'next/link'
+'use client'
 
-// Mock data for demonstration
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+
+// Mock data for fallback
 const mockJobRoles = [
   {
     _id: 'data-engineer',
@@ -47,6 +50,14 @@ const mockJobRoles = [
     ]
   }
 ]
+
+interface JobRole {
+  _id: string
+  name: string
+  description: string
+  icon: string
+  specializations: any[]
+}
 
 interface JobRoleCardProps {
   jobRole: {
@@ -97,6 +108,44 @@ function JobRoleCard({ jobRole }: JobRoleCardProps) {
 }
 
 export default function JobRolesPage() {
+  const [jobRoles, setJobRoles] = useState<JobRole[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchJobRoles = async () => {
+      try {
+        const response = await fetch('/api/job-roles')
+        if (response.ok) {
+          const data = await response.json()
+          setJobRoles(data)
+        } else {
+          // Fallback to mock data if API fails
+          console.log('API not available, using mock data')
+          setJobRoles(mockJobRoles)
+        }
+      } catch (error) {
+        console.log('Failed to fetch from API, using mock data:', error)
+        setJobRoles(mockJobRoles)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchJobRoles()
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading career paths...</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       {/* Navigation */}
@@ -133,7 +182,7 @@ export default function JobRolesPage() {
         </div>
 
         <div className="grid gap-8 md:grid-cols-2">
-          {mockJobRoles.map((jobRole) => (
+          {jobRoles.map((jobRole) => (
             <JobRoleCard key={jobRole._id} jobRole={jobRole} />
           ))}
         </div>
